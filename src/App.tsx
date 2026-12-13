@@ -73,7 +73,7 @@ export default function App({ storage, account }: { storage: OneirosStorage; acc
         screen = null;
         break;
       case 'idle':
-        screen = <Home lastNight={nights[0]} onSleep={actions.sleep} />;
+        screen = <Home nights={nights} ritualStore={storage} onSleep={actions.sleep} />;
         break;
       case 'sleeping':
         screen = <Sleeping sleepStart={state.sleepStart} onWake={actions.wake} />;

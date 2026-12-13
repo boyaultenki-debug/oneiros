@@ -24,6 +24,12 @@ export interface OneirosStorage {
   getDreamDraft(): Promise<string>;
   setDreamDraft(text: string): Promise<void>;
   clearDreamDraft(): Promise<void>;
+  /** Rituel du soir (préférences locales à l'appareil, jamais synchronisées). */
+  getRitualCollapsed(): Promise<boolean>;
+  setRitualCollapsed(collapsed: boolean): Promise<void>;
+  /** Étapes cochées pour la nuit `nightKey` ; une autre nuit renvoie [] (remise à zéro). */
+  getRitualChecks(nightKey: string): Promise<string[]>;
+  setRitualChecks(nightKey: string, stepIds: string[]): Promise<void>;
   /** Optionnel : rapatrie les changements distants. `changed` = il faut relire nuits et session. */
   sync?(): Promise<{ changed: boolean }>;
 }
@@ -34,6 +40,8 @@ export const STORAGE_KEYS = {
   nights: 'oneiros.nights.v1',
   activeSession: 'oneiros.activeSession.v1',
   dreamDraft: 'oneiros.dreamDraft.v1',
+  ritualCollapsed: 'oneiros.ritual.collapsed.v1',
+  ritualChecks: 'oneiros.ritual.checks.v1',
 } as const;
 
 function readJson(store: KeyValueStore, key: string): unknown {
@@ -104,6 +112,20 @@ export function createLocalStorage(store: KeyValueStore): OneirosStorage {
     },
     async clearDreamDraft() {
       store.removeItem(STORAGE_KEYS.dreamDraft);
+    },
+    async getRitualCollapsed() {
+      return store.getItem(STORAGE_KEYS.ritualCollapsed) === 'true';
+    },
+    async setRitualCollapsed(collapsed) {
+      store.setItem(STORAGE_KEYS.ritualCollapsed, String(collapsed));
+    },
+    async getRitualChecks(nightKey) {
+      const data = readJson(store, STORAGE_KEYS.ritualChecks) as { night?: unknown; checked?: unknown } | null;
+      if (!data || data.night !== nightKey || !Array.isArray(data.checked)) return [];
+      return data.checked.filter((id): id is string => typeof id === 'string');
+    },
+    async setRitualChecks(nightKey, stepIds) {
+      store.setItem(STORAGE_KEYS.ritualChecks, JSON.stringify({ night: nightKey, checked: stepIds }));
     },
   };
 }

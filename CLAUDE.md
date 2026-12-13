@@ -25,6 +25,21 @@ Vite + React + TypeScript, CSS simple (variables CSS), Vitest. Dépendances d’
   `EXTERNAL_SESSION` applique une session venue d’un autre appareil (jamais pendant une saisie).
 - Les écrans ne touchent jamais localStorage directement.
 
+## Rituel du soir (accueil)
+
+Carte « Ce soir : viser un rêve lucide » sur l’accueil, juste au-dessus de « Je m’endors » (jamais bloquant).
+
+- **Textes** : `src/content.ts` (objet `ritual` : titre, sous-titre, 4 étapes, bonus week-end, phrase sans rêve,
+  ligne d’honnêteté, « Passer »). Modifie les chaînes directement ; aucun composant ne les contient en dur.
+  Garde les `id` des étapes stables : ils servent à mémoriser les coches.
+- **Règles** : `src/domain/ritual.ts` (testées). « Ce soir » = la soirée en cours à Paris, qui ne bascule qu’à
+  6 h du matin (`NIGHT_ROLLOVER_HOUR`) : à 0 h 30 samedi, on est encore vendredi soir. `shouldShowWeekendStep`
+  affiche le bonus le vendredi et le samedi soir ; l’étape 1 cite les ~120 premiers caractères du dernier rêve.
+- **État** : replié/déplié et coches du soir, dans la couche storage (clés `oneiros.ritual.collapsed.v1` et
+  `oneiros.ritual.checks.v1`, avec la date de la nuit → remise à zéro automatique). Local à chaque appareil.
+- **Composant** : `src/components/RitualCard.tsx` ; sur petit écran la carte défile dans son propre cadre
+  (emplacement `aside` du gabarit `Screen`), le bouton reste toujours visible.
+
 ## Modèle de données
 ```ts
 Night { id, sleepStart (ISO), wakeEnd (ISO), durationMinutes, dreamed: boolean, dreamText?: string, createdAt }

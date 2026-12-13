@@ -66,4 +66,17 @@ describe('stockage local', () => {
     await s.clearDreamDraft();
     expect(await s.getDreamDraft()).toBe('');
   });
+
+  it('mémorise le rituel replié', async () => {
+    expect(await s.getRitualCollapsed()).toBe(false);
+    await s.setRitualCollapsed(true);
+    expect(await createLocalStorage(kv).getRitualCollapsed()).toBe(true);
+  });
+
+  it('remet les coches du rituel à zéro à chaque nouvelle nuit', async () => {
+    await s.setRitualChecks('2026-12-18', ['relire', 'intention']);
+    expect(await s.getRitualChecks('2026-12-18')).toEqual(['relire', 'intention']);
+    expect(await s.getRitualChecks('2026-12-19')).toEqual([]);
+    expect(kv.getItem(STORAGE_KEYS.ritualChecks)).toContain('2026-12-18'); // clé séparée, datée
+  });
 });

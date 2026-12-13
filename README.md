@@ -24,18 +24,35 @@ src/
     time.ts          durée depuis les timestamps, formats « 7 h 45 », Europe/Paris, seuils 1 min / 16 h
     night.ts         construction d'une nuit, extrait du rêve, tri, format d'export
     machine.ts       machine d'états du flux (reducer pur) + ce qu'il faut persister
+    ritual.ts        rituel du soir : clé de nuit, bonus week-end, extrait du dernier rêve
+  content.ts         textes modifiables (rituel du soir)
   storage.ts         interface OneirosStorage + implémentation localStorage
   cloud/             synchronisation : syncedStorage (cache local + file d'envoi), supabaseRemote,
                      AuthGate / Login (connexion), useSyncStatus
   useOneiros.ts      relie la machine au stockage (effets, reprise de session)
   useHashRoute.ts    routage minimal : #/ · #/historique · #/historique/:id
-  components/        Orb, Screen (gabarit plein cadre, titres, durées accessibles)
+  components/        Orb, Screen (gabarit plein cadre, titres, durées accessibles), RitualCard
   screens/           Home, Sleeping, Confirm, Wake, DreamForm, Saved, History, NightDetail
   styles.css         tokens de design (variables CSS) et styles
 ```
 
 Flux : `idle → sleeping → wake → (noDream | dreamForm) → saved → idle`, avec deux détours :
 `confirmShort` (réveil < 1 min : annuler ?) et `confirmLong` (> 16 h : confirmer ?).
+
+## Rituel du soir
+
+Carte « Ce soir : viser un rêve lucide » sur l’accueil, juste au-dessus de « Je m’endors » (jamais bloquant).
+
+- **Textes** : `src/content.ts` (objet `ritual` : titre, sous-titre, 4 étapes, bonus week-end, phrase sans rêve,
+  ligne d’honnêteté, « Passer »). Modifie les chaînes directement ; aucun composant ne les contient en dur.
+  Garde les `id` des étapes stables : ils servent à mémoriser les coches.
+- **Règles** : `src/domain/ritual.ts` (testées). « Ce soir » = la soirée en cours à Paris, qui ne bascule qu’à
+  6 h du matin (`NIGHT_ROLLOVER_HOUR`) : à 0 h 30 samedi, on est encore vendredi soir. `shouldShowWeekendStep`
+  affiche le bonus le vendredi et le samedi soir ; l’étape 1 cite les ~120 premiers caractères du dernier rêve.
+- **État** : replié/déplié et coches du soir, dans la couche storage (clés `oneiros.ritual.collapsed.v1` et
+  `oneiros.ritual.checks.v1`, avec la date de la nuit → remise à zéro automatique). Local à chaque appareil.
+- **Composant** : `src/components/RitualCard.tsx` ; sur petit écran la carte défile dans son propre cadre
+  (emplacement `aside` du gabarit `Screen`), le bouton reste toujours visible.
 
 ## Exporter les données
 

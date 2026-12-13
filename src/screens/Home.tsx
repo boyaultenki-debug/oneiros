@@ -2,10 +2,13 @@ import type { Night } from '../domain/types';
 import { formatDuration, formatDurationLong, formatNightDay } from '../domain/time';
 import { hrefFor } from '../useHashRoute';
 import { capitalize, Heading, Screen } from '../components/Screen';
+import { RitualCard, type RitualStore } from '../components/RitualCard';
 
-export function Home({ lastNight, onSleep }: { lastNight?: Night; onSleep: () => void }) {
+export function Home({ nights, ritualStore, onSleep }: { nights: Night[]; ritualStore: RitualStore; onSleep: () => void }) {
+  const lastNight = nights[0];
   return (
     <Screen
+      aside={<RitualCard nights={nights} store={ritualStore} />}
       top={
         <>
           <span className="brand">Oneiros</span>
