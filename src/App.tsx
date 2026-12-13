@@ -19,6 +19,7 @@ export interface Account {
   email: string;
   storage: SyncedStorage;
   signOut: () => Promise<void>;
+  changePassword: (password: string) => Promise<string | null>;
 }
 
 export default function App({ storage, account }: { storage: OneirosStorage; account?: Account }) {

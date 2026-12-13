@@ -20,9 +20,58 @@ function downloadJson(nights: Night[]) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function PasswordForm({ account, onDone }: { account: Account; onDone: (msg: string) => void }) {
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <form
+      className="confirm-box"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setErr(null);
+        const error = await account.changePassword(pw);
+        setBusy(false);
+        if (error) setErr(error);
+        else onDone('Mot de passe changé.');
+      }}
+    >
+      <label className="field-label" htmlFor="new-password">
+        Nouveau mot de passe
+      </label>
+      <input
+        id="new-password"
+        className="field field--input"
+        type="password"
+        autoComplete="new-password"
+        minLength={8}
+        required
+        value={pw}
+        onChange={(e) => setPw(e.target.value)}
+      />
+      {err && (
+        <p className="error" role="alert">
+          {err}
+        </p>
+      )}
+      <div className="btn-row">
+        <button type="button" className="btn btn-glass" onClick={() => onDone('')}>
+          Annuler
+        </button>
+        <button type="submit" className="btn btn-glass" disabled={busy}>
+          Enregistrer
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function AccountBar({ account }: { account: Account }) {
   const status = useSyncStatus(account.storage);
   const [confirm, setConfirm] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [note, setNote] = useState('');
   const pending = status?.pending ?? 0;
   return (
     <section className="account" aria-label="Compte">
@@ -50,11 +99,27 @@ function AccountBar({ account }: { account: Account }) {
             </button>
           </div>
         </div>
+      ) : changing ? (
+        <PasswordForm
+          account={account}
+          onDone={(msg) => {
+            setChanging(false);
+            setNote(msg);
+          }}
+        />
       ) : (
-        <button type="button" className="link-quiet" onClick={() => setConfirm(true)}>
-          Se déconnecter
-        </button>
+        <div className="account-links">
+          <button type="button" className="link-quiet" onClick={() => { setNote(''); setChanging(true); }}>
+            Changer le mot de passe
+          </button>
+          <button type="button" className="link-quiet" onClick={() => setConfirm(true)}>
+            Se déconnecter
+          </button>
+        </div>
       )}
+      <p className="hint" role="status">
+        {note}
+      </p>
     </section>
   );
 }

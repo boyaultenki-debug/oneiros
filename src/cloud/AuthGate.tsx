@@ -66,6 +66,15 @@ function SignedIn({ client, user }: { client: SupabaseClient; user: LastUser }) 
       localStorage.removeItem(LAST_USER_KEY);
       await client.auth.signOut();
     },
+    changePassword: async (password) => {
+      const { error } = await client.auth.updateUser({ password });
+      if (!error) return null;
+      const m = error.message.toLowerCase();
+      if (m.includes('different from the old')) return 'Choisis un mot de passe différent de l’actuel.';
+      if (m.includes('weak') || m.includes('at least')) return 'Mot de passe trop faible (8 caractères minimum conseillés).';
+      if (m.includes('fetch') || m.includes('network')) return 'Pas de connexion internet.';
+      return error.message;
+    },
   };
 
   return <App storage={storage} account={account} />;

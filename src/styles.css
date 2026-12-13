@@ -759,3 +759,13 @@ a {
 .sync-pill--forbidden {
   color: var(--c-danger);
 }
+
+.account-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+}
+
+.account form.confirm-box {
+  align-self: stretch;
+}
