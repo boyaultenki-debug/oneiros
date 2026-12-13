@@ -6,18 +6,32 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { initialState, reducer, sessionToPersist, type State } from './domain/machine';
 import { buildNight, sortNights } from './domain/night';
 import type { Night } from './domain/types';
-import { storage as defaultStorage, type NightPatch, type OneirosStorage } from './storage';
+import type { NightPatch, OneirosStorage } from './storage';
 
 const nowISO = () => new Date().toISOString();
 
-export function useOneiros(store: OneirosStorage = defaultStorage) {
+export function useOneiros(store: OneirosStorage) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [nights, setNights] = useState<Night[]>([]);
   const [error, setError] = useState<string | null>(null);
   const stateRef = useRef<State>(state);
   stateRef.current = state;
 
-  // 1. Chargement initial : nuits + éventuelle session en cours.
+  // Rapatrie les changements faits sur un autre appareil (si le stockage sait synchroniser).
+  const syncNow = useCallback(async () => {
+    if (!store.sync) return;
+    try {
+      const { changed } = await store.sync();
+      if (!changed) return;
+      const [list, session] = await Promise.all([store.getNights(), store.getActiveSession()]);
+      setNights(list);
+      dispatch({ type: 'EXTERNAL_SESSION', session });
+    } catch {
+      /* hors ligne : on réessaiera au prochain retour sur l'app */
+    }
+  }, [store]);
+
+  // 1. Chargement initial (cache local, instantané) puis synchronisation.
   useEffect(() => {
     let alive = true;
     Promise.all([store.getActiveSession(), store.getNights()])
@@ -25,6 +39,7 @@ export function useOneiros(store: OneirosStorage = defaultStorage) {
         if (!alive) return;
         setNights(list);
         dispatch({ type: 'RESTORE', session });
+        void syncNow();
       })
       .catch(() => {
         if (!alive) return;
@@ -34,7 +49,23 @@ export function useOneiros(store: OneirosStorage = defaultStorage) {
     return () => {
       alive = false;
     };
-  }, [store]);
+  }, [store, syncNow]);
+
+  // Retour sur l'app, réseau revenu : on resynchronise (et toutes les 2 min si l'écran est visible).
+  useEffect(() => {
+    if (!store.sync) return;
+    const onVisible = () => document.visibilityState === 'visible' && void syncNow();
+    const timer = window.setInterval(onVisible, 120_000);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [store, syncNow]);
 
   // 2. La session active suit l'état : elle survit au rechargement et à la fermeture de l'onglet.
   useEffect(() => {
@@ -94,7 +125,10 @@ export function useOneiros(store: OneirosStorage = defaultStorage) {
 
   const nightActions = useMemo(
     () => ({
-      refresh: async () => setNights(await store.getNights()),
+      refresh: async () => {
+        await syncNow();
+        setNights(await store.getNights());
+      },
       update: async (id: string, patch: NightPatch) => {
         const updated = await store.updateNight(id, patch);
         setNights((prev) => prev.map((n) => (n.id === id ? updated : n)));
@@ -105,7 +139,7 @@ export function useOneiros(store: OneirosStorage = defaultStorage) {
         setNights((prev) => prev.filter((n) => n.id !== id));
       },
     }),
-    [store],
+    [store, syncNow],
   );
 
   return { state, nights, error, clearError: () => setError(null), actions, nightActions };

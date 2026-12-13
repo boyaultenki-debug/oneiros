@@ -1,7 +1,9 @@
 /**
  * Couche de stockage. Les écrans ne parlent qu'à l'interface `OneirosStorage`.
- * Tout est asynchrone pour pouvoir brancher plus tard une API (backend Python local)
- * en changeant UNIQUEMENT la ligne `export const storage = …` en bas du fichier.
+ * Deux implémentations :
+ *  - `createLocalStorage` : tout dans le navigateur (mode hors ligne / sans compte) ;
+ *  - `createSyncedStorage` (cloud/syncedStorage.ts) : cache local + file d'envoi vers Supabase.
+ * Le choix se fait dans main.tsx ; les écrans ne changent jamais.
  */
 import type { ActiveSession, Night } from './domain/types';
 import { isNight, normalizeDreamText, sortNights } from './domain/night';
@@ -22,6 +24,8 @@ export interface OneirosStorage {
   getDreamDraft(): Promise<string>;
   setDreamDraft(text: string): Promise<void>;
   clearDreamDraft(): Promise<void>;
+  /** Optionnel : rapatrie les changements distants. `changed` = il faut relire nuits et session. */
+  sync?(): Promise<{ changed: boolean }>;
 }
 
 export type KeyValueStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -114,7 +118,8 @@ export function createMemoryStore(): KeyValueStore {
   };
 }
 
-function browserStore(): KeyValueStore {
+/** localStorage du navigateur, ou mémoire s'il est indisponible (navigation privée stricte, tests). */
+export function browserStore(): KeyValueStore {
   if (typeof window === 'undefined') return createMemoryStore();
   try {
     const ls = window.localStorage;
@@ -125,16 +130,3 @@ function browserStore(): KeyValueStore {
     return createMemoryStore();
   }
 }
-
-/** Implémentation active. Pour passer à une API : `export const storage = createApiStorage(url);` */
-export const storage: OneirosStorage = createLocalStorage(browserStore());
-
-export const {
-  getNights,
-  saveNight,
-  updateNight,
-  deleteNight,
-  getActiveSession,
-  setActiveSession,
-  clearActiveSession,
-} = storage;

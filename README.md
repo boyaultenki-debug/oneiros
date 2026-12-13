@@ -1,7 +1,8 @@
 # Oneiros
 
 Journal personnel de sommeil et de rêves. Un seul écran : « Je m’endors » → « Je me réveille » → « Tu as rêvé ? ».
-Toutes les données restent dans le navigateur (localStorage).
+Les nuits sont synchronisées entre appareils via Supabase (connexion e-mail + mot de passe), et l’app
+marche aussi hors ligne : tout est écrit d’abord sur l’appareil, puis envoyé dès que le réseau revient.
 
 ## Lancer
 
@@ -24,6 +25,8 @@ src/
     night.ts         construction d'une nuit, extrait du rêve, tri, format d'export
     machine.ts       machine d'états du flux (reducer pur) + ce qu'il faut persister
   storage.ts         interface OneirosStorage + implémentation localStorage
+  cloud/             synchronisation : syncedStorage (cache local + file d'envoi), supabaseRemote,
+                     AuthGate / Login (connexion), useSyncStatus
   useOneiros.ts      relie la machine au stockage (effets, reprise de session)
   useHashRoute.ts    routage minimal : #/ · #/historique · #/historique/:id
   components/        Orb, Screen (gabarit plein cadre, titres, durées accessibles)
@@ -42,13 +45,19 @@ Historique → **Exporter en JSON**. Le fichier `oneiros-AAAA-MM-JJ.json` contie
 { "app": "oneiros", "version": 1, "exportedAt": "…", "timeZone": "Europe/Paris", "nights": [ … ] }
 ```
 
-Les données vivent sous les clés `oneiros.*` du localStorage : vider les données du site les efface.
-Pense à exporter régulièrement.
+## Synchronisation (Supabase)
 
-## Brancher un backend plus tard
+- Config publique dans `.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`). Sans ces deux lignes,
+  l’app repasse en mode 100 % local, sans connexion.
+- Schéma : `supabase/oneiros.sql` (tables `oneiros_*` dans le projet « prospecteur »). Seuls les e-mails listés
+  dans `oneiros_membres` peuvent lire/écrire, chacun uniquement ses propres nuits (RLS).
+- La session en cours est aussi synchronisée : on peut s’endormir sur un appareil et se réveiller sur l’autre.
+- Historique → bas de page : compte connecté, état de synchro, déconnexion.
 
-Écrire un `createApiStorage(url)` qui implémente `OneirosStorage` (toutes les méthodes renvoient déjà des
-Promises), puis changer la ligne `export const storage = …` en bas de `src/storage.ts`. Les écrans ne changent pas.
+## Changer de backend
+
+Écrire une implémentation de `RemoteApi` (`src/cloud/remote.ts`, 6 méthodes) — par exemple pour l’API Python
+locale — et la passer à `createSyncedStorage`. Les écrans ne changent pas.
 
 ## Mettre en ligne (GitHub Pages)
 

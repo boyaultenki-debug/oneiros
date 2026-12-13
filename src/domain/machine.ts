@@ -8,6 +8,9 @@
  *                          └WAKE─▶ confirmLong     (> 16 h : confirmer ?)
  *   wake ─ANSWER_NO─▶ noDream ─SAVED─▶ saved ─DISMISS─▶ idle
  *   wake ─ANSWER_YES─▶ dreamForm ─SAVED─▶ saved
+ *
+ *   EXTERNAL_SESSION : la session a changé sur un autre appareil (synchronisation).
+ *   Appliquée seulement aux écrans « sans saisie » (idle, sleeping, wake, confirm*).
  */
 import type { ActiveSession, Night } from './types';
 import { checkSession, durationMinutes } from './time';
@@ -32,6 +35,7 @@ export type Phase = State['phase'];
 
 export type Event =
   | { type: 'RESTORE'; session: ActiveSession | null }
+  | { type: 'EXTERNAL_SESSION'; session: ActiveSession | null }
   | { type: 'SLEEP'; at: string }
   | { type: 'WAKE'; at: string }
   | { type: 'RESUME_SLEEP' }
@@ -60,11 +64,29 @@ function restore(session: ActiveSession | null): State {
   }
 }
 
+/** Même forme que sessionToPersist (clés absentes plutôt qu'undefined) pour comparer. */
+function normalize(s: ActiveSession): ActiveSession {
+  const out: ActiveSession = { sleepStart: s.sleepStart };
+  if (s.wakeEnd) {
+    out.wakeEnd = s.wakeEnd;
+    out.stage = s.stage ?? 'wake';
+  }
+  return out;
+}
+
 /** Toute transition non prévue renvoie l'état inchangé (même référence). */
 export function reducer(state: State, event: Event): State {
   switch (event.type) {
     case 'RESTORE':
       return state.phase === 'loading' ? restore(event.session) : state;
+
+    case 'EXTERNAL_SESSION': {
+      const adoptable = ['idle', 'sleeping', 'wake', 'confirmShort', 'confirmLong'];
+      if (!adoptable.includes(state.phase)) return state;
+      const mine = sessionToPersist(state) ?? null;
+      if (JSON.stringify(mine) === JSON.stringify(event.session ? normalize(event.session) : null)) return state;
+      return restore(event.session);
+    }
 
     case 'SLEEP':
       return state.phase === 'idle' ? { phase: 'sleeping', sleepStart: event.at } : state;

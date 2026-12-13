@@ -3,6 +3,9 @@ import { buildExport, dreamExcerpt } from '../domain/night';
 import { formatClock, formatDuration, formatDurationLong, formatNightDay, isoDay } from '../domain/time';
 import { hrefFor } from '../useHashRoute';
 import { capitalize, Heading } from '../components/Screen';
+import { useEffect, useState } from 'react';
+import type { Account } from '../App';
+import { describeStatus, useSyncStatus } from '../cloud/useSyncStatus';
 
 function downloadJson(nights: Night[]) {
   const now = new Date().toISOString();
@@ -17,7 +20,61 @@ function downloadJson(nights: Night[]) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function History({ nights, onExported }: { nights: Night[]; onExported: (count: number) => void }) {
+function AccountBar({ account }: { account: Account }) {
+  const status = useSyncStatus(account.storage);
+  const [confirm, setConfirm] = useState(false);
+  const pending = status?.pending ?? 0;
+  return (
+    <section className="account" aria-label="Compte">
+      <p className="account-line">
+        <span className="account-email">{account.email}</span>
+        {status && (
+          <span className={`sync-pill sync-pill--${status.state}`} role="status">
+            {describeStatus(status)}
+          </span>
+        )}
+      </p>
+      {confirm ? (
+        <div className="confirm-box">
+          <p className="lead">
+            {pending > 0
+              ? `${pending} changement${pending > 1 ? 's' : ''} pas encore envoyé${pending > 1 ? 's' : ''} sera perdu. Se déconnecter quand même ?`
+              : 'Se déconnecter de cet appareil ? Tes nuits restent en ligne.'}
+          </p>
+          <div className="btn-row">
+            <button type="button" className="btn btn-glass" onClick={() => setConfirm(false)}>
+              Annuler
+            </button>
+            <button type="button" className="btn btn-glass btn-danger" onClick={() => void account.signOut()}>
+              Déconnexion
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="link-quiet" onClick={() => setConfirm(true)}>
+          Se déconnecter
+        </button>
+      )}
+    </section>
+  );
+}
+
+export function History({
+  nights,
+  account,
+  onRefresh,
+  onExported,
+}: {
+  nights: Night[];
+  account?: Account;
+  onRefresh: () => Promise<void>;
+  onExported: (count: number) => void;
+}) {
+  // En arrivant sur l'historique, on rapatrie ce qui a été noté sur l'autre appareil.
+  useEffect(() => {
+    void onRefresh();
+  }, [onRefresh]);
+
   return (
     <main className="page">
       <header className="page-top">
@@ -70,6 +127,8 @@ export function History({ nights, onExported }: { nights: Night[]; onExported: (
           Exporter en JSON
         </button>
       </div>
+
+      {account && <AccountBar account={account} />}
     </main>
   );
 }

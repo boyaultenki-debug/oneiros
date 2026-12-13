@@ -4,19 +4,25 @@
 Web app perso : journal de sommeil et de rêves. V1 = un flux plein écran en 4 temps
 (accueil → sommeil en cours → réveil « Tu as rêvé ? » → récit éventuel) + un historique (liste, détail,
 modification du rêve, suppression confirmée, export JSON). Mobile d’abord (iPhone 390 px), puis ordinateur.
-Hors périmètre pour l’instant : capteurs, EEG, signaux lumineux, notifications, comptes, backend.
+Synchronisation multi-appareils via Supabase (compte e-mail + mot de passe), hébergement GitHub Pages.
+Hors périmètre pour l’instant : capteurs, EEG, signaux lumineux, notifications.
 Ne pas les ajouter, mais garder des points d’extension propres.
 
 ## Stack
-Vite + React + TypeScript, CSS simple (variables CSS), Vitest. Aucune autre dépendance d’exécution que React.
+Vite + React + TypeScript, CSS simple (variables CSS), Vitest. Dépendances d’exécution : React, @supabase/supabase-js.
 - `src/domain/` : logique pure et testée (temps, nuit, machine d'états). Pas d'import React ni navigateur.
 - `src/storage.ts` : interface `OneirosStorage` asynchrone (getNights, saveNight, updateNight, deleteNight,
   getActiveSession, setActiveSession, clearActiveSession + brouillon). Implémentation V1 : localStorage.
-  Pour un backend (API Python locale) : ne remplacer que la ligne `export const storage = …`.
+- `src/cloud/syncedStorage.ts` : local d’abord (instantané, hors ligne), file d’envoi persistée, `sync()` rapatrie.
+  Le serveur est abstrait par `RemoteApi` (`cloud/remote.ts`) ; Supabase = `cloud/supabaseRemote.ts`.
+- Supabase : projet « prospecteur » (ref rfkwheanpdmftsvditbi), tables `oneiros_nights`, `oneiros_sessions`,
+  liste blanche `oneiros_membres` ; RLS = propriétaire ET membre. Schéma dans `supabase/oneiros.sql`.
+- Choix du stockage dans `main.tsx` : `AuthGate` si `.env` Supabase présent, sinon local pur.
 - `src/useOneiros.ts` : seul endroit où la machine rencontre le stockage.
 - Machine (`domain/machine.ts`) : `loading → idle → sleeping → wake → (noDream | dreamForm) → saved → idle`,
   avec `confirmShort` (< 1 min, proposer d’annuler) et `confirmLong` (> 16 h, demander confirmation).
   Le reducer est pur : l’heure arrive dans les événements (`SLEEP {at}`, `WAKE {at}`).
+  `EXTERNAL_SESSION` applique une session venue d’un autre appareil (jamais pendant une saisie).
 - Les écrans ne touchent jamais localStorage directement.
 
 ## Modèle de données
@@ -46,4 +52,4 @@ Verre dépoli premium, minimal, calme, beaucoup d’espace. Tokens dans `src/sty
 ## Qualité
 Vrais `<button>`, `<label>`, `<textarea>` ; contraste AA ; clavier ; focus déplacé sur le titre à chaque écran ;
 zone `aria-live` unique dans `App.tsx` pour les confirmations. Pas de données inventées : historique vide au départ.
-Avant de livrer : `npm test` et `npm run build` doivent passer.
+Avant de livrer : `npm test` et `npm run build` doivent passer. Mise en ligne : `npm run deploy` (branche gh-pages).

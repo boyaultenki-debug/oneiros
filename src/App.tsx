@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useOneiros } from './useOneiros';
+import type { OneirosStorage } from './storage';
+import type { SyncedStorage } from './cloud/syncedStorage';
 import { useHashRoute } from './useHashRoute';
 import { formatDurationLong } from './domain/time';
 import { Orb, type OrbVariant } from './components/Orb';
@@ -12,8 +14,15 @@ import { Saved } from './screens/Saved';
 import { History } from './screens/History';
 import { NightDetail } from './screens/NightDetail';
 
-export default function App() {
-  const { state, nights, error, clearError, actions, nightActions } = useOneiros();
+/** Compte connecté (mode cloud). Absent en mode 100 % local. */
+export interface Account {
+  email: string;
+  storage: SyncedStorage;
+  signOut: () => Promise<void>;
+}
+
+export default function App({ storage, account }: { storage: OneirosStorage; account?: Account }) {
+  const { state, nights, error, clearError, actions, nightActions } = useOneiros(storage);
   const route = useHashRoute();
   const [announcement, setAnnouncement] = useState('');
 
@@ -39,7 +48,14 @@ export default function App() {
 
   let screen: ReactNode = null;
   if (route.view === 'history') {
-    screen = <History nights={nights} onExported={(n) => announce(`${n} nuit${n > 1 ? 's' : ''} exportée${n > 1 ? 's' : ''}.`)} />;
+    screen = (
+      <History
+        nights={nights}
+        account={account}
+        onRefresh={nightActions.refresh}
+        onExported={(n) => announce(`${n} nuit${n > 1 ? 's' : ''} exportée${n > 1 ? 's' : ''}.`)}
+      />
+    );
   } else if (route.view === 'night') {
     screen = (
       <NightDetail

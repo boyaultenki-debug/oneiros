@@ -138,3 +138,34 @@ describe('machine : reprise après rechargement', () => {
     expect(sessionToPersist(idle)).toBeNull();
   });
 });
+
+describe('machine : synchronisation entre appareils', () => {
+  const sleeping: State = { phase: 'sleeping', sleepStart: T0 };
+
+  it('idle adopte un sommeil démarré sur un autre appareil', () => {
+    expect(reducer(idle, { type: 'EXTERNAL_SESSION', session: { sleepStart: T0 } })).toEqual(sleeping);
+  });
+
+  it('sleeping revient à idle si la nuit a été terminée ailleurs', () => {
+    expect(reducer(sleeping, { type: 'EXTERNAL_SESSION', session: null })).toEqual(idle);
+  });
+
+  it('sleeping passe à la question si le réveil a été fait ailleurs', () => {
+    const s = reducer(sleeping, { type: 'EXTERNAL_SESSION', session: { sleepStart: T0, wakeEnd: T_NORMAL, stage: 'wake' } });
+    expect(s).toEqual({ phase: 'wake', sleepStart: T0, wakeEnd: T_NORMAL });
+  });
+
+  it('une session identique ne change rien (même référence)', () => {
+    expect(reducer(sleeping, { type: 'EXTERNAL_SESSION', session: { sleepStart: T0 } })).toBe(sleeping);
+    const wake: State = { phase: 'wake', sleepStart: T0, wakeEnd: T_NORMAL };
+    expect(reducer(wake, { type: 'EXTERNAL_SESSION', session: { sleepStart: T0, wakeEnd: T_NORMAL } })).toBe(wake);
+  });
+
+  it('ne touche jamais au formulaire de rêve ni à la confirmation', () => {
+    const form: State = { phase: 'dreamForm', sleepStart: T0, wakeEnd: T_NORMAL };
+    expect(reducer(form, { type: 'EXTERNAL_SESSION', session: null })).toBe(form);
+    const night = buildNight({ sleepStart: T0, wakeEnd: T_NORMAL, dreamed: false, now: T_NORMAL });
+    const saved: State = { phase: 'saved', night };
+    expect(reducer(saved, { type: 'EXTERNAL_SESSION', session: { sleepStart: T_NORMAL } })).toBe(saved);
+  });
+});
