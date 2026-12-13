@@ -1,0 +1,49 @@
+# Oneiros (contexte projet)
+
+## Objectif
+Web app perso : journal de sommeil et de rêves. V1 = un flux plein écran en 4 temps
+(accueil → sommeil en cours → réveil « Tu as rêvé ? » → récit éventuel) + un historique (liste, détail,
+modification du rêve, suppression confirmée, export JSON). Mobile d’abord (iPhone 390 px), puis ordinateur.
+Hors périmètre pour l’instant : capteurs, EEG, signaux lumineux, notifications, comptes, backend.
+Ne pas les ajouter, mais garder des points d’extension propres.
+
+## Stack
+Vite + React + TypeScript, CSS simple (variables CSS), Vitest. Aucune autre dépendance d’exécution que React.
+- `src/domain/` : logique pure et testée (temps, nuit, machine d'états). Pas d'import React ni navigateur.
+- `src/storage.ts` : interface `OneirosStorage` asynchrone (getNights, saveNight, updateNight, deleteNight,
+  getActiveSession, setActiveSession, clearActiveSession + brouillon). Implémentation V1 : localStorage.
+  Pour un backend (API Python locale) : ne remplacer que la ligne `export const storage = …`.
+- `src/useOneiros.ts` : seul endroit où la machine rencontre le stockage.
+- Machine (`domain/machine.ts`) : `loading → idle → sleeping → wake → (noDream | dreamForm) → saved → idle`,
+  avec `confirmShort` (< 1 min, proposer d’annuler) et `confirmLong` (> 16 h, demander confirmation).
+  Le reducer est pur : l’heure arrive dans les événements (`SLEEP {at}`, `WAKE {at}`).
+- Les écrans ne touchent jamais localStorage directement.
+
+## Modèle de données
+```ts
+Night { id, sleepStart (ISO), wakeEnd (ISO), durationMinutes, dreamed: boolean, dreamText?: string, createdAt }
+ActiveSession { sleepStart (ISO), wakeEnd?, stage? }   // wakeEnd/stage : reprise entre réveil et enregistrement
+```
+`id` est dérivé de `sleepStart` : réenregistrer la même session écrase au lieu de dupliquer.
+
+## Règle non négociable
+**La durée est toujours calculée depuis les timestamps** (`durationMinutes(sleepStart, wakeEnd)`, en UTC, arrondie
+à la minute). Jamais de compteur `setInterval`. C’est ce qui la garde exacte quand l’onglet dort, à minuit
+et aux changements d’heure. Affichage et libellés en fuseau **Europe/Paris** (`domain/time.ts`).
+
+## Design « Aether » / palette « Meridian »
+Verre dépoli premium, minimal, calme, beaucoup d’espace. Tokens dans `src/styles.css` (`:root`).
+- fond `#0E0F11` · carte `#131416` / bordure `#26282D`
+- verre `rgba(255,255,255,.06)`, bordure `rgba(255,255,255,.12)`, `backdrop-filter: blur(24px)`, rayon 28 px
+- texte `#F2F2F4` · secondaire `#D9DCE1` · atténué `#8A8F98`
+- accent « lume » `#B5F5D8` · acier `#7A93AD`
+- Typo Manrope : gros chiffres weight 200, labels en majuscules `letter-spacing: .14em`, texte 300–400.
+- Orbe : `radial-gradient(circle at 50% 42%, #B5F5D8 0%, rgba(181,245,216,.22) 38%, transparent 70%)`, opacité .5,
+  respiration scale 1 → 1.05 en 6 s, coupée si `prefers-reduced-motion`. Mode sommeil (`html[data-mode=sleep]`) :
+  orbe à .12, contraste réduit, aucun blanc.
+- Boutons ≥ 64 px de haut, arrondis à fond, un seul bouton principal par écran.
+
+## Qualité
+Vrais `<button>`, `<label>`, `<textarea>` ; contraste AA ; clavier ; focus déplacé sur le titre à chaque écran ;
+zone `aria-live` unique dans `App.tsx` pour les confirmations. Pas de données inventées : historique vide au départ.
+Avant de livrer : `npm test` et `npm run build` doivent passer.
